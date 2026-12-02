@@ -115,6 +115,34 @@ make_cert_raw_dns(const char *name, int len)
     return (cert);
 }
 
+/*
+ * Match hostname against a certificate with no subjectAltName and one or
+ * two CNs, added in order with the given ASN.1 string type
+ * (V_ASN1_UTF8STRING or V_ASN1_PRINTABLESTRING).
+ */
+static int
+matches_cns(int type, const char *first, const char *second, const char *hostname)
+{
+    X509 *cert = X509_new();
+    X509_NAME *subject;
+    const char *cns[2];
+    int i, result;
+
+    TEST_ASSERT_NOT_NULL(cert);
+    subject = X509_get_subject_name(cert);
+    cns[0] = first;
+    cns[1] = second;
+    for (i = 0; i < 2 && cns[i] != NULL; i++) {
+        TEST_ASSERT_EQUAL(1, X509_NAME_add_entry_by_NID(subject, NID_commonName,
+            type, (unsigned char *)cns[i], -1, -1, 0));
+        TEST_ASSERT_EQUAL(type, ASN1_STRING_type(X509_NAME_ENTRY_get_data(
+            X509_NAME_get_entry(subject, X509_NAME_entry_count(subject) - 1))));
+    }
+    result = _https_cert_matches_host(cert, hostname);
+    X509_free(cert);
+    return (result);
+}
+
 static int
 matches(const char *cn, const char *san, const char *hostname)
 {
@@ -239,6 +267,29 @@ static void test_no_names_rejected(void)
     TEST_ASSERT_FALSE(matches(NULL, NULL, "duo.example.com"));
 }
 
+/*
+ * For DNS hosts, the CN fallback is X509_check_host()'s: any CN string type
+ * and any CN entry can match. IP address hosts keep the stricter check of
+ * only the last CN, and only as a UTF8String.
+ */
+static void test_cn_printable_string_used_for_dns_host(void)
+{
+    TEST_ASSERT_TRUE(matches_cns(V_ASN1_PRINTABLESTRING, "duo.example.com", NULL,
+        "duo.example.com"));
+    TEST_ASSERT_FALSE(matches_cns(V_ASN1_PRINTABLESTRING, "other.example.com", NULL,
+        "duo.example.com"));
+}
+
+static void test_cn_any_entry_used_for_dns_host(void)
+{
+    TEST_ASSERT_TRUE(matches_cns(V_ASN1_UTF8STRING, "duo.example.com",
+        "other.example.com", "duo.example.com"));
+    TEST_ASSERT_TRUE(matches_cns(V_ASN1_UTF8STRING, "other.example.com",
+        "duo.example.com", "duo.example.com"));
+    TEST_ASSERT_FALSE(matches_cns(V_ASN1_UTF8STRING, "a.example.com",
+        "b.example.com", "duo.example.com"));
+}
+
 /* IP address hostnames */
 
 static void test_ip_san_matches(void)
@@ -268,6 +319,21 @@ static void test_ip_hostname_cn_exact_match(void)
 static void test_ip_hostname_cn_ignored_when_ip_san_present(void)
 {
     TEST_ASSERT_FALSE(matches("192.0.2.10", "IP:192.0.2.11", "192.0.2.10"));
+}
+
+static void test_ip_hostname_cn_printable_string_rejected(void)
+{
+    TEST_ASSERT_TRUE(matches_cns(V_ASN1_UTF8STRING, "192.0.2.10", NULL, "192.0.2.10"));
+    TEST_ASSERT_FALSE(matches_cns(V_ASN1_PRINTABLESTRING, "192.0.2.10", NULL,
+        "192.0.2.10"));
+}
+
+static void test_ip_hostname_only_last_cn_used(void)
+{
+    TEST_ASSERT_TRUE(matches_cns(V_ASN1_UTF8STRING, "192.0.2.99", "192.0.2.10",
+        "192.0.2.10"));
+    TEST_ASSERT_FALSE(matches_cns(V_ASN1_UTF8STRING, "192.0.2.10", "192.0.2.99",
+        "192.0.2.10"));
 }
 
 /* Arguments */
@@ -304,11 +370,15 @@ int main(void)
     RUN_TEST(test_cn_ignored_when_dns_san_present);
     RUN_TEST(test_cn_used_when_san_has_no_dns_names);
     RUN_TEST(test_no_names_rejected);
+    RUN_TEST(test_cn_printable_string_used_for_dns_host);
+    RUN_TEST(test_cn_any_entry_used_for_dns_host);
     RUN_TEST(test_ip_san_matches);
     RUN_TEST(test_ip_san_different_address_rejected);
     RUN_TEST(test_ip_hostname_not_matched_by_dns_wildcard);
     RUN_TEST(test_ip_hostname_cn_exact_match);
     RUN_TEST(test_ip_hostname_cn_ignored_when_ip_san_present);
+    RUN_TEST(test_ip_hostname_cn_printable_string_rejected);
+    RUN_TEST(test_ip_hostname_only_last_cn_used);
     RUN_TEST(test_bad_arguments_rejected);
     return UNITY_END();
 }
