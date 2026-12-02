@@ -1,3 +1,10 @@
+duo_unix-2.5.0:
+- Fixed a bug where a configuration line of 200 or more characters could overwrite the option before it or stop later options from being read
+- Certificate host name checks now follow RFC 6125: a wildcard only matches a single, whole left-most label, and host names are compared case-insensitively
+- Building from source now requires OpenSSL 1.0.2 or later
+- Removed support for Fedora 41, Fedora 42 and Debian 12
+- Fedora 43 support will be removed in the next release
+
 duo_unix-2.4.0:
 - Verified Push codes are now shown when logging in over SSH
 - Added a disable_ca_pinning config option that validates Duo's certificate against the operating system's trust store instead of the built-in CA bundle
