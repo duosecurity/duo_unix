@@ -269,6 +269,10 @@ _https_ipaddr_matches(const void *addr, size_t addrsize, const void *altptr, siz
     return (altsize == addrsize && memcmp(altptr, addr, altsize) == 0);
 }
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L || (defined(LIBRESSL_VERSION_NUMBER) && LIBRESSL_VERSION_NUMBER < 0x2070000fL)
+#define ASN1_STRING_get0_data(x) ASN1_STRING_data(x)
+#endif
+
 /*
  * Check an IP address hostname against the certificate's iPAddress
  * subjectAltNames, falling back to an exact match on the last CN when the
@@ -292,7 +296,7 @@ _https_cert_matches_ipaddr(X509 *cert, const char *hostname,
         for (i = 0; i < n && match != 1; i++) {
             const GENERAL_NAME *altname = sk_GENERAL_NAME_value(altnames, i);
             if (altname->type == GEN_IPADD) {
-                unsigned char *altptr = ASN1_STRING_data(altname->d.iPAddress);
+                const unsigned char *altptr = ASN1_STRING_get0_data(altname->d.iPAddress);
                 size_t altsize = (size_t)ASN1_STRING_length(altname->d.iPAddress);
                 match = _https_ipaddr_matches(addr, addrsize, altptr,
                     altsize);
@@ -311,7 +315,7 @@ _https_cert_matches_ipaddr(X509 *cert, const char *hostname,
             if ((tmp = X509_NAME_ENTRY_get_data(
                        X509_NAME_get_entry(subject, i))) != NULL &&
                 ASN1_STRING_type(tmp) == V_ASN1_UTF8STRING) {
-                const char *pattern = (char *)ASN1_STRING_data(tmp);
+                const char *pattern = (const char *)ASN1_STRING_get0_data(tmp);
                 size_t patternsize = (size_t)ASN1_STRING_length(tmp);
                 if (patternsize == strlen(pattern) && !strchr(pattern, '*')) {
                     match = strcasecmp(hostname, pattern) == 0;
