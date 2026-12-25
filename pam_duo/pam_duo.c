@@ -409,10 +409,10 @@ __pam_duo_authenticate(pam_handle_t *pamh, int pam_flags,
     duo_config_default(&cfg);
 
     /* Parse configuration */
-    duo_syslog(LOG_INFO, "Loading config file %s", config);
     if(parse_argv(&config, argc, argv) == 0) {
         return (PAM_SERVICE_ERR);
     }
+    duo_syslog(LOG_INFO, "Loading config file %s", config);
 
     i = duo_parse_config(config, __ini_handler, &cfg);
     parse_errno = errno;
