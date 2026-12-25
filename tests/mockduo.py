@@ -300,6 +300,11 @@ class MockDuoHandler(BaseHTTPRequestHandler):
                 ret["response"] = {"result": "deny", "status_msg": "preauth-denied"}
             elif self.args["username"] == "preauth-allow":
                 ret["response"] = {"result": "allow", "status_msg": "preauth-allowed"}
+            elif self.args["username"] == "preauth-auth-no-default":
+                ret["response"] = {
+                    "result": "auth",
+                    "prompt": {"text": "No phones\n\nPasscode: ", "factors": {}},
+                }
             elif self.args["username"] == "preauth-allow-bad_response":
                 ret["response"] = {
                     "result": "allow",
