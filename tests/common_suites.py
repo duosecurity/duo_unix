@@ -349,6 +349,15 @@ class CommonSuites:
                 "preauth-allow-bad_response", "JSON missing valid 'status_msg'"
             )
 
+        def test_autopush_without_default_factor(self):
+            with TempConfig(MOCKDUO_AUTOPUSH) as temp:
+                result = self.call_binary(
+                    ["-d", "-c", temp.name, "-f", "preauth-auth-no-default", "true"]
+                )
+                self.assertRegexSomeline(
+                    result["stderr"], "No default factor for autopush"
+                )
+
         def test_preauth_allow_retry_after(self):
             start_time = time.time()
             self.check_preauth_state(

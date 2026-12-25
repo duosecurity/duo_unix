@@ -769,8 +769,13 @@ _duo_prompt(struct duo_ctx *ctx, int flags, char *buf,
         JSON_Object *factors_obj;
         _JSON_FIND_OBJECT(factors_obj, prompt_obj, "factors", json);
 
-        const char* default_factor;
-        _JSON_FIND_STRING(default_factor, factors_obj, "default", json);
+        const char* default_factor = json_object_get_string(factors_obj, "default");
+        if (default_factor == NULL) {
+            _duo_seterr(ctx, "No default factor for autopush, "
+                "check that the user has a phone enrolled in Duo");
+            _JSON_VALUE_FREE(json);
+            return (DUO_SERVER_ERROR);
+        }
         if (ctx->conv_status) {
             if ((pos = strstr(default_factor, "push"))) {
                 ctx->conv_status(ctx->conv_arg, AUTOPUSH_MSG);
