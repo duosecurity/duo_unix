@@ -423,6 +423,16 @@ class TestPamdConf(unittest.TestCase):
 
 
 @unittest.skipIf(sys.platform == "sunos5", SOLARIS_ISSUE)
+class TestPamConfigLog(CommonTestCase):
+    def test_loaded_config_is_logged(self):
+        with TempConfig(MOCKDUO_CONF) as temp:
+            result = pam_duo(["-d", "-c", temp.name, "-f", "preauth-allow", "true"])
+            self.assertRegexSomeline(
+                result["stderr"], r"Loading config file {0}$".format(temp.name)
+            )
+
+
+@unittest.skipIf(sys.platform == "sunos5", SOLARIS_ISSUE)
 class TestPamGECOS(CommonTestCase):
     def run(self, result=None):
         with MockDuo(NORMAL_CERT):
@@ -478,15 +488,15 @@ class TestPamGECOS(CommonTestCase):
                 ["-d", "-c", temp.name, "true"],
             )
             self.assertRegex(
-                result["stderr"][0],
+                result["stderr"][1],
                 r"Invalid character option length. Character fields must be 1 character long: ',,'",
             )
             self.assertRegex(
-                result["stderr"][1],
+                result["stderr"][2],
                 r"Invalid pam_duo option: 'gecos_delim'",
             )
             self.assertRegex(
-                result["stderr"][2],
+                result["stderr"][3],
                 r"Parse error in {config}, line \d+".format(config=temp.name),
             )
 
@@ -520,15 +530,15 @@ class TestPamGECOS(CommonTestCase):
                 ["-d", "-c", temp.name, "true"],
             )
             self.assertEqual(
-                result["stderr"][0],
+                result["stderr"][1],
                 "Invalid character option length. Character fields must be 1 character long: ''",
             )
             self.assertRegex(
-                result["stderr"][1],
+                result["stderr"][2],
                 r"Invalid pam_duo option: 'gecos_delim'",
             )
             self.assertRegex(
-                result["stderr"][2],
+                result["stderr"][3],
                 r"Parse error in {config}, line \d+".format(config=temp.name),
             )
 
@@ -538,15 +548,15 @@ class TestPamGECOS(CommonTestCase):
                 ["-d", "-c", temp.name, "true"],
             )
             self.assertEqual(
-                result["stderr"][0],
+                result["stderr"][1],
                 "Gecos position starts at 1",
             )
             self.assertRegex(
-                result["stderr"][1],
+                result["stderr"][2],
                 r"Invalid pam_duo option: 'gecos_username_pos'",
             )
             self.assertRegex(
-                result["stderr"][2],
+                result["stderr"][3],
                 r"Parse error in {config}, line \d+".format(config=temp.name),
             )
 
